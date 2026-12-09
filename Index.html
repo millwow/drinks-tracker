@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>360 Drinks</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-light: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    /* Main centred dial */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .ring-wrapper {
+      position: relative;
+      width: min(76vw, 300px);
+      height: min(76vw, 300px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: var(--surface);
+      stroke-width: 18;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--green);
+      stroke-width: 18;
+      stroke-linecap: round;
+      stroke-dasharray: 691.15;
+      stroke-dashoffset: 691.15;
+      transition: stroke-dashoffset 0.4s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+    }
+
+    .ring-centre {
+      position: absolute;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+    }
+
+    .points-total {
+      font-size: 3.75rem;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .points-cap {
+      font-size: 1rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .points-status {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+      min-height: 1.2rem;
+    }
+
+    /* Fixed bottom bar */
+    .bottom-bar {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 0.75rem;
+      padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+      background: var(--bg);
+      border-top: 1px solid var(--surface);
+      max-width: 480px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .nav-btn {
+      padding: 1rem;
+      border-radius: 0.85rem;
+      border: none;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .nav-btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-log {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .btn-add {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    /* Overlay backdrop & bottom sheets */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.7);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 10;
+    }
+
+    .backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--surface);
+      border-radius: 1.25rem 1.25rem 0 0;
+      padding: 1.25rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 20;
+      max-height: 82dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sheet.open {
+      transform: translateY(0);
+    }
+
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      padding: 0 0.25rem;
+    }
+
+    .sheet-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .close-btn {
+      background: var(--surface-light);
+      color: var(--text);
+      border: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    /* Drink selection grid */
+    .drink-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+      overflow-y: auto;
+    }
+
+    .drink-option {
+      background: var(--bg);
+      border: 1px solid var(--surface-light);
+      border-radius: 0.75rem;
+      padding: 0.85rem 0.75rem;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      transition: transform 0.08s ease, border-color 0.15s ease;
+    }
+
+    .drink-option:active {
+      transform: scale(0.97);
+      border-color: var(--accent);
+    }
+
+    .drink-name {
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .drink-pts {
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Log list */
+    .log-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .reset-btn {
+      background: transparent;
+      border: 1px solid var(--surface-light);
+      color: var(--muted);
+      padding: 0.35rem 0.7rem;
+      border-radius: 0.5rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .reset-btn.confirm {
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .reset-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .log-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      padding: 0.75rem 0.85rem;
+      border-radius: 0.7rem;
+    }
+
+    .log-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .log-name {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .log-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .remove-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 1.35rem;
+      line-height: 1;
+      padding: 0.25rem 0.45rem;
+      cursor: pointer;
+    }
+
+    .remove-btn:active {
+      color: var(--red);
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 2rem 0;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="ring-wrapper">
+      <svg class="ring-svg" viewBox="0 0 260 260">
+        <circle class="ring-track" cx="130" cy="130" r="110" />
+        <circle class="ring-progress" id="ringProgress" cx="130" cy="130" r="110" />
+      </svg>
+      <div class="ring-centre">
+        <div class="points-total" id="pointsTotal">0</div>
+        <div class="points-cap">/ 360</div>
+        <div class="points-status" id="pointsStatus">0 drinks</div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-bar">
+    <button class="nav-btn btn-log" id="openLogBtn">Log (0)</button>
+    <button class="nav-btn btn-add" id="openAddBtn">+ Add Drink</button>
+  </nav>
+
+  <div class="backdrop" id="backdrop"></div>
+
+  <!-- Add Drink Overlay -->
+  <section class="sheet" id="addSheet" aria-hidden="true">
+    <div class="sheet-header">
+      <h2 class="sheet-title">Add a Drink</h2>
+      <button class="close-btn" data-close aria-label="Close">×</button>
+    </div>
+    <div class="drink-grid" id="drinkGrid"></div>
+  </section>
+
+  <!-- Log Overlay -->
+  <section class="sheet" id="logSheet" aria-hidden="true">
+    <div class="sheet-header">
+      <h2 class="sheet-title">Tonight's Drinks</h2>
+      <div class="log-actions">
+        <button class="reset-btn" id="resetBtn" disabled>Reset</button>
+        <button class="close-btn" data-close aria-label="Close">×</button>
+      </div>
+    </div>
+    <ul class="log-list" id="logList"></ul>
+    <p class="empty-msg" id="emptyMsg">No drinks logged yet.</p>
+  </section>
+
+  <script>
+    const CAP = 360;
+    const CIRCUMFERENCE = 2 * Math.PI * 110; // 691.15
+    const STORAGE_KEY = 'drinks_360_log_v1';
+
+    const DRINKS = [
+      { name: 'Single Spirit / Shot', pts: 30 },
+      { name: 'Half Pint / Bottle', pts: 36 },
+      { name: 'Small Wine (125ml)', pts: 45 },
+      { name: 'Double Spirit', pts: 60 },
+      { name: 'Medium Wine (175ml)', pts: 60 },
+      { name: 'Pint of Beer / Cider', pts: 72 },
+      { name: 'Cocktail', pts: 72 },
+      { name: 'Strong Pint (6%+)', pts: 90 },
+      { name: 'Large Wine (250ml)', pts: 90 }
+    ];
+
+    let drinksLog = loadLog();
+    let confirmingReset = false;
+    let resetTimer = null;
+
+    const els = {
+      ring: document.getElementById('ringProgress'),
+      pointsTotal: document.getElementById('pointsTotal'),
+      pointsStatus: document.getElementById('pointsStatus'),
+      openLogBtn: document.getElementById('openLogBtn'),
+      openAddBtn: document.getElementById('openAddBtn'),
+      backdrop: document.getElementById('backdrop'),
+      addSheet: document.getElementById('addSheet'),
+      logSheet: document.getElementById('logSheet'),
+      drinkGrid: document.getElementById('drinkGrid'),
+      logList: document.getElementById('logList'),
+      emptyMsg: document.getElementById('emptyMsg'),
+      resetBtn: document.getElementById('resetBtn')
+    };
+
+    function loadLog() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLog() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(drinksLog));
+    }
+
+    function formatTime(iso) {
+      return new Date(iso).toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function openSheet(sheet) {
+      closeAllSheets();
+      els.backdrop.classList.add('open');
+      sheet.classList.add('open');
+      sheet.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeAllSheets() {
+      els.backdrop.classList.remove('open');
+      els.addSheet.classList.remove('open');
+      els.logSheet.classList.remove('open');
+      els.addSheet.setAttribute('aria-hidden', 'true');
+      els.logSheet.setAttribute('aria-hidden', 'true');
+      clearResetConfirm();
+    }
+
+    function clearResetConfirm() {
+      confirmingReset = false;
+      els.resetBtn.textContent = 'Reset';
+      els.resetBtn.classList.remove('confirm');
+      if (resetTimer) clearTimeout(resetTimer);
+    }
+
+    function addDrink(drink) {
+      drinksLog.push({
+        id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+        name: drink.name,
+        pts: drink.pts,
+        time: new Date().toISOString()
+      });
+      if (navigator.vibrate) navigator.vibrate(25);
+      saveLog();
+      render();
+      closeAllSheets();
+    }
+
+    function removeDrink(id) {
+      drinksLog = drinksLog.filter(item => item.id !== id);
+      saveLog();
+      render();
+    }
+
+    function renderDrinkMenu() {
+      els.drinkGrid.innerHTML = '';
+      DRINKS.forEach(drink => {
+        const btn = document.createElement('button');
+        btn.className = 'drink-option';
+        btn.innerHTML = `
+          <span class="drink-name">${drink.name}</span>
+          <span class="drink-pts">+${drink.pts} pts</span>
+        `;
+        btn.addEventListener('click', () => addDrink(drink));
+        els.drinkGrid.appendChild(btn);
+      });
+    }
+
+    function render() {
+      const totalPts = drinksLog.reduce((sum, item) => sum + item.pts, 0);
+      const count = drinksLog.length;
+
+      // Update ring
+      const clamped = Math.min(totalPts, CAP);
+      const offset = CIRCUMFERENCE - (clamped / CAP) * CIRCUMFERENCE;
+      els.ring.style.strokeDashoffset = offset;
+
+      if (totalPts >= CAP) {
+        els.ring.style.stroke = 'var(--red)';
+      } else if (totalPts >= 270) {
+        els.ring.style.stroke = 'var(--amber)';
+      } else {
+        els.ring.style.stroke = 'var(--green)';
+      }
+
+      // Update centre text
+      els.pointsTotal.textContent = totalPts;
+      if (totalPts > CAP) {
+        els.pointsStatus.textContent = `+${totalPts - CAP} over cap`;
+        els.pointsStatus.style.color = 'var(--red)';
+      } else if (totalPts === CAP) {
+        els.pointsStatus.textContent = 'Cap reached';
+        els.pointsStatus.style.color = 'var(--red)';
+      } else {
+        els.pointsStatus.textContent = `${count} ${count === 1 ? 'drink' : 'drinks'}`;
+        els.pointsStatus.style.color = 'var(--muted)';
+      }
+
+      // Update bottom button & reset state
+      els.openLogBtn.textContent = `Log (${count})`;
+      els.resetBtn.disabled = count === 0;
+
+      // Update log list (newest first)
+      els.logList.innerHTML = '';
+      els.emptyMsg.style.display = count === 0 ? 'block' : 'none';
+
+      [...drinksLog].reverse().forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'log-item';
+        li.innerHTML = `
+          <div class="log-meta">
+            <span class="log-name">${item.name}</span>
+            <span class="log-sub">${formatTime(item.time)} · +${item.pts} pts</span>
+          </div>
+          <button class="remove-btn" aria-label="Remove drink">×</button>
+        `;
+        li.querySelector('.remove-btn').addEventListener('click', () => removeDrink(item.id));
+        els.logList.appendChild(li);
+      });
+    }
+
+    // Event listeners
+    els.openAddBtn.addEventListener('click', () => openSheet(els.addSheet));
+    els.openLogBtn.addEventListener('click', () => openSheet(els.logSheet));
+    els.backdrop.addEventListener('click', closeAllSheets);
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', closeAllSheets);
+    });
+
+    els.resetBtn.addEventListener('click', () => {
+      if (drinksLog.length === 0) return;
+      if (!confirmingReset) {
+        confirmingReset = true;
+        els.resetBtn.textContent = 'Confirm?';
+        els.resetBtn.classList.add('confirm');
+        resetTimer = setTimeout(clearResetConfirm, 3000);
+        return;
+      }
+      drinksLog = [];
+      saveLog();
+      clearResetConfirm();
+      render();
+      closeAllSheets();
+    });
+
+    renderDrinkMenu();
+    render();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
