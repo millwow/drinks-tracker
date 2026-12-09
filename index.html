@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f172a" />
   <title>360 Drinks</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./icon.jpg" type="image/jpeg" />
   <style>
     :root {
       --bg: #0f172a;
@@ -190,12 +190,19 @@
       padding: 0 0.25rem;
     }
 
+    .sheet-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
     .sheet-title {
       font-size: 1.05rem;
       font-weight: 600;
       margin: 0;
     }
 
+    .back-btn,
     .close-btn {
       background: var(--surface-light);
       color: var(--text);
@@ -206,44 +213,71 @@
       font-size: 1.1rem;
       line-height: 1;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    /* Drink selection grid */
-    .drink-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+    .back-btn[hidden] {
+      display: none;
+    }
+
+    /* Category & drink menus */
+    .menu-stack {
+      display: flex;
+      flex-direction: column;
       gap: 0.65rem;
       overflow-y: auto;
     }
 
-    .drink-option {
+    .menu-option {
       background: var(--bg);
       border: 1px solid var(--surface-light);
-      border-radius: 0.75rem;
-      padding: 0.85rem 0.75rem;
+      border-radius: 0.85rem;
+      padding: 1rem 1rem;
       color: var(--text);
       text-align: left;
       cursor: pointer;
       display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
       transition: transform 0.08s ease, border-color 0.15s ease;
     }
 
-    .drink-option:active {
-      transform: scale(0.97);
+    .menu-option:active {
+      transform: scale(0.98);
       border-color: var(--accent);
     }
 
-    .drink-name {
-      font-size: 0.92rem;
+    .option-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .option-name {
+      font-size: 1rem;
       font-weight: 600;
     }
 
-    .drink-pts {
-      font-size: 0.8rem;
+    .option-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .option-chevron {
+      font-size: 1.25rem;
+      color: var(--muted);
+      line-height: 1;
+    }
+
+    .option-pts {
+      font-size: 0.92rem;
+      font-weight: 600;
       color: var(--accent);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     /* Log list */
@@ -358,10 +392,13 @@
   <!-- Add Drink Overlay -->
   <section class="sheet" id="addSheet" aria-hidden="true">
     <div class="sheet-header">
-      <h2 class="sheet-title">Add a Drink</h2>
+      <div class="sheet-title-group">
+        <button class="back-btn" id="backCatBtn" aria-label="Back to categories" hidden>←</button>
+        <h2 class="sheet-title" id="addSheetTitle">Choose Category</h2>
+      </div>
       <button class="close-btn" data-close aria-label="Close">×</button>
     </div>
-    <div class="drink-grid" id="drinkGrid"></div>
+    <div class="menu-stack" id="drinkMenu"></div>
   </section>
 
   <!-- Log Overlay -->
@@ -382,16 +419,34 @@
     const CIRCUMFERENCE = 2 * Math.PI * 110; // 691.15
     const STORAGE_KEY = 'drinks_360_log_v1';
 
-    const DRINKS = [
-      { name: 'Single Spirit / Shot', pts: 30 },
-      { name: 'Half Pint / Bottle', pts: 36 },
-      { name: 'Small Wine (125ml)', pts: 45 },
-      { name: 'Double Spirit', pts: 60 },
-      { name: 'Medium Wine (175ml)', pts: 60 },
-      { name: 'Pint of Beer / Cider', pts: 72 },
-      { name: 'Cocktail', pts: 72 },
-      { name: 'Strong Pint (6%+)', pts: 90 },
-      { name: 'Large Wine (250ml)', pts: 90 }
+    const CATEGORIES = [
+      {
+        label: 'Beer & Cider',
+        sub: 'Half / bottle, pint, strong pint',
+        drinks: [
+          { name: 'Half Pint / Bottle', pts: 36 },
+          { name: 'Pint of Beer / Cider', pts: 72 },
+          { name: 'Strong Pint (6%+)', pts: 90 }
+        ]
+      },
+      {
+        label: 'Wine',
+        sub: 'Small, medium, large',
+        drinks: [
+          { name: 'Small Wine (125ml)', pts: 45 },
+          { name: 'Medium Wine (175ml)', pts: 60 },
+          { name: 'Large Wine (250ml)', pts: 90 }
+        ]
+      },
+      {
+        label: 'Spirits & Cocktails',
+        sub: 'Single, double, cocktail',
+        drinks: [
+          { name: 'Single Spirit / Shot', pts: 30 },
+          { name: 'Double Spirit', pts: 60 },
+          { name: 'Cocktail', pts: 72 }
+        ]
+      }
     ];
 
     let drinksLog = loadLog();
@@ -406,8 +461,10 @@
       openAddBtn: document.getElementById('openAddBtn'),
       backdrop: document.getElementById('backdrop'),
       addSheet: document.getElementById('addSheet'),
+      addSheetTitle: document.getElementById('addSheetTitle'),
+      backCatBtn: document.getElementById('backCatBtn'),
+      drinkMenu: document.getElementById('drinkMenu'),
       logSheet: document.getElementById('logSheet'),
-      drinkGrid: document.getElementById('drinkGrid'),
       logList: document.getElementById('logList'),
       emptyMsg: document.getElementById('emptyMsg'),
       resetBtn: document.getElementById('resetBtn')
@@ -417,6 +474,194 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLog() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(drinksLog));
+    }
+
+    function formatTime(iso) {
+      return new Date(iso).toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function openSheet(sheet) {
+      closeAllSheets();
+      els.backdrop.classList.add('open');
+      sheet.classList.add('open');
+      sheet.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeAllSheets() {
+      els.backdrop.classList.remove('open');
+      els.addSheet.classList.remove('open');
+      els.logSheet.classList.remove('open');
+      els.addSheet.setAttribute('aria-hidden', 'true');
+      els.logSheet.setAttribute('aria-hidden', 'true');
+      clearResetConfirm();
+    }
+
+    function clearResetConfirm() {
+      confirmingReset = false;
+      els.resetBtn.textContent = 'Reset';
+      els.resetBtn.classList.remove('confirm');
+      if (resetTimer) clearTimeout(resetTimer);
+    }
+
+    function renderCategories() {
+      els.addSheetTitle.textContent = 'Choose Category';
+      els.backCatBtn.hidden = true;
+      els.drinkMenu.innerHTML = '';
+
+      CATEGORIES.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.className = 'menu-option';
+        btn.innerHTML = `
+          <div class="option-text">
+            <span class="option-name">${cat.label}</span>
+            <span class="option-sub">${cat.sub}</span>
+          </div>
+          <span class="option-chevron">›</span>
+        `;
+        btn.addEventListener('click', () => renderCategoryDrinks(cat));
+        els.drinkMenu.appendChild(btn);
+      });
+    }
+
+    function renderCategoryDrinks(cat) {
+      els.addSheetTitle.textContent = cat.label;
+      els.backCatBtn.hidden = false;
+      els.drinkMenu.innerHTML = '';
+
+      cat.drinks.forEach(drink => {
+        const btn = document.createElement('button');
+        btn.className = 'menu-option';
+        btn.innerHTML = `
+          <span class="option-name">${drink.name}</span>
+          <span class="option-pts">+${drink.pts} pts</span>
+        `;
+        btn.addEventListener('click', () => addDrink(drink));
+        els.drinkMenu.appendChild(btn);
+      });
+    }
+
+    function addDrink(drink) {
+      drinksLog.push({
+        id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+        name: drink.name,
+        pts: drink.pts,
+        time: new Date().toISOString()
+      });
+      if (navigator.vibrate) navigator.vibrate(25);
+      saveLog();
+      render();
+      closeAllSheets();
+    }
+
+    function removeDrink(id) {
+      drinksLog = drinksLog.filter(item => item.id !== id);
+      saveLog();
+      render();
+    }
+
+    function render() {
+      const totalPts = drinksLog.reduce((sum, item) => sum + item.pts, 0);
+      const count = drinksLog.length;
+
+      // Update ring
+      const clamped = Math.min(totalPts, CAP);
+      const offset = CIRCUMFERENCE - (clamped / CAP) * CIRCUMFERENCE;
+      els.ring.style.strokeDashoffset = offset;
+
+      if (totalPts >= CAP) {
+        els.ring.style.stroke = 'var(--red)';
+      } else if (totalPts >= 270) {
+        els.ring.style.stroke = 'var(--amber)';
+      } else {
+        els.ring.style.stroke = 'var(--green)';
+      }
+
+      // Update centre text
+      els.pointsTotal.textContent = totalPts;
+      if (totalPts > CAP) {
+        els.pointsStatus.textContent = `+${totalPts - CAP} over cap`;
+        els.pointsStatus.style.color = 'var(--red)';
+      } else if (totalPts === CAP) {
+        els.pointsStatus.textContent = 'Cap reached';
+        els.pointsStatus.style.color = 'var(--red)';
+      } else {
+        els.pointsStatus.textContent = `${count} ${count === 1 ? 'drink' : 'drinks'}`;
+        els.pointsStatus.style.color = 'var(--muted)';
+      }
+
+      // Update bottom button & reset state
+      els.openLogBtn.textContent = `Log (${count})`;
+      els.resetBtn.disabled = count === 0;
+
+      // Update log list (newest first)
+      els.logList.innerHTML = '';
+      els.emptyMsg.style.display = count === 0 ? 'block' : 'none';
+
+      [...drinksLog].reverse().forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'log-item';
+        li.innerHTML = `
+          <div class="log-meta">
+            <span class="log-name">${item.name}</span>
+            <span class="log-sub">${formatTime(item.time)} · +${item.pts} pts</span>
+          </div>
+          <button class="remove-btn" aria-label="Remove drink">×</button>
+        `;
+        li.querySelector('.remove-btn').addEventListener('click', () => removeDrink(item.id));
+        els.logList.appendChild(li);
+      });
+    }
+
+    // Event listeners
+    els.openAddBtn.addEventListener('click', () => {
+      renderCategories();
+      openSheet(els.addSheet);
+    });
+    els.backCatBtn.addEventListener('click', renderCategories);
+    els.openLogBtn.addEventListener('click', () => openSheet(els.logSheet));
+    els.backdrop.addEventListener('click', closeAllSheets);
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', closeAllSheets);
+    });
+
+    els.resetBtn.addEventListener('click', () => {
+      if (drinksLog.length === 0) return;
+      if (!confirmingReset) {
+        confirmingReset = true;
+        els.resetBtn.textContent = 'Confirm?';
+        els.resetBtn.classList.add('confirm');
+        resetTimer = setTimeout(clearResetConfirm, 3000);
+        return;
+      }
+      drinksLog = [];
+      saveLog();
+      clearResetConfirm();
+      render();
+      closeAllSheets();
+    });
+
+    renderCategories();
+    render();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
+eturn raw ? JSON.parse(raw) : [];
       } catch {
         return [];
       }
