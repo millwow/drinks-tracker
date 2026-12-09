@@ -578,13 +578,9 @@
       const offset = CIRCUMFERENCE - (clamped / CAP) * CIRCUMFERENCE;
       els.ring.style.strokeDashoffset = offset;
 
-      if (totalPts >= CAP) {
-        els.ring.style.stroke = 'var(--red)';
-      } else if (totalPts >= 270) {
-        els.ring.style.stroke = 'var(--amber)';
-      } else {
-        els.ring.style.stroke = 'var(--green)';
-      }
+      const ratio = Math.min(totalPts / CAP, 1);
+      const hue = Math.round(142 * (1 - ratio));
+      els.ring.style.stroke = `hsl(${hue}, 82%, 52%)`;
 
       // Update centre text
       els.pointsTotal.textContent = totalPts;
