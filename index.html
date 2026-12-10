@@ -37,6 +37,47 @@
       touch-action: manipulation;
     }
 
+    /* Top-left quick repeat button */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: calc(1rem + env(safe-area-inset-top)) 1rem 0;
+      display: flex;
+      justify-content: flex-start;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .repeat-btn {
+      pointer-events: auto;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--surface-light);
+      border-radius: 999px;
+      padding: 0.55rem 0.95rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: transform 0.08s ease, border-color 0.15s ease;
+    }
+
+    .repeat-btn:active {
+      transform: scale(0.96);
+      border-color: var(--accent);
+    }
+
+    .repeat-btn[hidden] {
+      display: none;
+    }
+
     /* Main centred dial */
     main {
       flex: 1;
@@ -368,6 +409,10 @@
   </style>
 </head>
 <body>
+  <header class="top-bar">
+    <button class="repeat-btn" id="repeatBtn" hidden></button>
+  </header>
+
   <main>
     <div class="ring-wrapper">
       <svg class="ring-svg" viewBox="0 0 260 260">
@@ -456,6 +501,7 @@
     let resetTimer = null;
 
     const els = {
+      repeatBtn: document.getElementById('repeatBtn'),
       ring: document.getElementById('ringProgress'),
       pointsTotal: document.getElementById('pointsTotal'),
       pointsStatus: document.getElementById('pointsStatus'),
@@ -575,6 +621,15 @@
       const totalPts = drinksLog.reduce((sum, item) => sum + item.pts, 0);
       const count = drinksLog.length;
 
+      // Update top-left repeat button
+      if (count > 0) {
+        const last = drinksLog[count - 1];
+        els.repeatBtn.textContent = `+ Another ${last.name}`;
+        els.repeatBtn.hidden = false;
+      } else {
+        els.repeatBtn.hidden = true;
+      }
+
       // Update ring
       const clamped = Math.min(totalPts, CAP);
       const offset = CIRCUMFERENCE - (clamped / CAP) * CIRCUMFERENCE;
@@ -621,6 +676,12 @@
     }
 
     // Event listeners
+    els.repeatBtn.addEventListener('click', () => {
+      if (drinksLog.length === 0) return;
+      const last = drinksLog[drinksLog.length - 1];
+      addDrink({ name: last.name, pts: last.pts });
+    });
+
     els.openAddBtn.addEventListener('click', () => {
       renderCategories();
       openSheet(els.addSheet);
